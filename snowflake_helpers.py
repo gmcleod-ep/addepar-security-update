@@ -2,6 +2,7 @@ import os
 import logging
 import pandas as pd
 import snowflake.connector
+from prefect import task
 
 
 def _sql_string(value):
@@ -54,6 +55,7 @@ def fetch_data_from_snowflake(query):
         return cursor.fetch_pandas_all()
 
 
+@task(name='create security ID updates', persist_result=False)
 def fetch_ep_ids(missing):
     from addepar import build_addepar_update
     from config import SECURITY_ID_COLUMN

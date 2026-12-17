@@ -1,6 +1,7 @@
 import re
 
 import pandas as pd
+from prefect import task
 
 from config import MAPPING_COLUMNS, SUB_ASSET_COLUMN
 from addepar import build_addepar_update
@@ -36,6 +37,7 @@ def classify_option(name):
     return None
 
 
+@task(name='classify securities', persist_result=False)
 def classify_securities(unclassified_securities):
     result = []
     for _, row in unclassified_securities.iterrows():

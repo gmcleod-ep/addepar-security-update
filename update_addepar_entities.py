@@ -2,6 +2,7 @@ import logging
 import os
 
 import pandas as pd
+from prefect import flow
 
 from addepar import (
     fetch_view_from_addepar,
@@ -16,6 +17,7 @@ from openfigi import fetch_figi_codes
 from snowflake_helpers import fetch_ep_ids
 
 
+@flow(name='update Addepar security data')
 def main():
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s', force=True)
     missing_api_settings = [
@@ -28,12 +30,18 @@ def main():
     today = pd.Timestamp.today().normalize()
     start_date, end_date = (today - pd.DateOffset(months=1)).strftime('%Y-%m-%d'), today.strftime('%Y-%m-%d')
 
-    unidentified_securities = fetch_view_from_addepar(start_date, end_date, MISSING_EP_ID_VIEW)
+    unidentified_securities = fetch_view_from_addepar(
+        start_date, end_date, MISSING_EP_ID_VIEW
+    )
     figi_codes = fetch_figi_codes(unidentified_securities['CUSIP'].to_list())
-    unidentified_securities = unidentified_securities.merge(figi_codes, on='CUSIP', how='left')
-    ep_ids = fetch_ep_ids(unidentified_securities)
+    securities_with_figi = unidentified_securities.merge(
+        figi_codes, on='CUSIP', how='left'
+    )
+    ep_ids = fetch_ep_ids(securities_with_figi)
 
-    unclassified_securities = fetch_view_from_addepar(start_date, end_date, MISSING_CLASS_VIEW)
+    unclassified_securities = fetch_view_from_addepar(
+        start_date, end_date, MISSING_CLASS_VIEW
+    )
     ep_classes = classify_securities(unclassified_securities)
 
     update_addepar_entities(ep_ids + ep_classes)

@@ -3,6 +3,7 @@ import time
 
 import pandas as pd
 import requests
+from prefect import task
 
 from config import (
     ADDEPAR_URL,
@@ -29,6 +30,7 @@ def build_addepar_update(entity_id, column, subasset_class):
     }
 
 
+@task(name='fetch Addepar view', persist_result=False)
 def fetch_view_from_addepar(start_date, end_date, view_id):
     view = requests.get(
         f'{ADDEPAR_URL}/portfolio/views/{view_id}',
@@ -113,6 +115,7 @@ def fetch_view_from_addepar(start_date, end_date, view_id):
     )
 
 
+@task(name='update Addepar entities', persist_result=False)
 def update_addepar_entities(updates):
     entity_url = ADDEPAR_URL + '/entities'
     headers = {**get_addepar_headers(), 'Content-Type': 'application/vnd.api+json'}

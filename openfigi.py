@@ -4,10 +4,12 @@ import time
 
 import pandas as pd
 import requests
+from prefect import task
 
 from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS
 
 
+@task(name='map CUSIPs to FIGI', persist_result=False)
 def fetch_figi_codes(cusips):
     """Map CUSIPs to FIGI data."""
     headers = {
