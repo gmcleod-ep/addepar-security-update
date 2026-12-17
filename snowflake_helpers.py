@@ -1,7 +1,7 @@
-import logging
 import pandas as pd
 import snowflake.connector
 from prefect import task
+from prefect.logging import get_run_logger
 
 from config import get_secret
 
@@ -57,6 +57,7 @@ def fetch_ep_ids(missing):
     from addepar import build_addepar_update
     from config import SECURITY_ID_COLUMN
 
+    logger = get_run_logger()
     results = []
     with get_snowflake_connection().cursor() as cursor:
         for _, row in missing.iterrows():
@@ -73,7 +74,7 @@ def fetch_ep_ids(missing):
             )
             ep_id = cursor.fetchone()
             if ep_id:
-                logging.info(f'found existing mapping for {ticker}: {ep_id[0]}')
+                logger.info('Found existing mapping for %s: %s', ticker, ep_id[0])
                 results.append(
                     build_addepar_update(entity_id, SECURITY_ID_COLUMN, ep_id[0])
                 )
@@ -91,7 +92,7 @@ def fetch_ep_ids(missing):
             )
             ep_id = cursor.fetchone()
             if ep_id:
-                logging.info(f'Inserted new mapping for {ticker}: {ep_id[0]}')
+                logger.info('Inserted new mapping for %s: %s', ticker, ep_id[0])
                 results.append(
                     build_addepar_update(entity_id, SECURITY_ID_COLUMN, ep_id[0])
                 )

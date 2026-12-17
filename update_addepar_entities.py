@@ -1,7 +1,6 @@
-import logging
-
 import pandas as pd
 from prefect import flow
+from prefect.logging import get_run_logger
 
 from addepar import (
     fetch_view_from_addepar,
@@ -19,7 +18,7 @@ from snowflake_helpers import fetch_ep_ids
 
 @flow(name='update Addepar security data')
 def main():
-    logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s', force=True)
+    logger = get_run_logger()
     validate_required_secrets()
 
     today = pd.Timestamp.today().normalize()
@@ -36,7 +35,7 @@ def main():
         )
         updates.extend(fetch_ep_ids(securities_with_figi))
     else:
-        logging.info('No New Securities')
+        logger.info('No New Securities')
 
     unclassified_securities = fetch_view_from_addepar(
         start_date, end_date, MISSING_CLASS_VIEW
@@ -44,7 +43,7 @@ def main():
     if len(unclassified_securities) > 0:
         updates.extend(classify_securities(unclassified_securities))
     else:
-        logging.info('No New Mappings')
+        logger.info('No New Mappings')
 
     if len(updates) > 0:
         update_addepar_entities(updates)

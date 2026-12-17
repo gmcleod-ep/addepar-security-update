@@ -1,9 +1,9 @@
-import logging
 import time
 
 import pandas as pd
 import requests
 from prefect import task
+from prefect.logging import get_run_logger
 
 from config import (
     ADDEPAR_URL,
@@ -117,6 +117,7 @@ def fetch_view_from_addepar(start_date, end_date, view_id):
 
 @task(name='update Addepar entities', persist_result=False)
 def update_addepar_entities(updates):
+    logger = get_run_logger()
     entity_url = ADDEPAR_URL + '/entities'
     headers = {**get_addepar_headers(), 'Content-Type': 'application/vnd.api+json'}
     applied = []
@@ -129,7 +130,7 @@ def update_addepar_entities(updates):
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
         if response.status_code not in (200, 202):
-            logging.warning(
+            logger.warning(
                 'Failed to update entities %d-%d: %s: %s',
                 i,
                 i + len(batch),
@@ -138,7 +139,7 @@ def update_addepar_entities(updates):
             )
             continue
         applied.extend(batch)
-    logging.info(
+    logger.info(
         'Updated %d of %d entities in Addepar',
         len(applied),
         len(updates),

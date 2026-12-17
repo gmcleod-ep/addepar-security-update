@@ -1,9 +1,9 @@
-import logging
 import time
 
 import pandas as pd
 import requests
 from prefect import task
+from prefect.logging import get_run_logger
 
 from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS, get_secret
 
@@ -11,6 +11,7 @@ from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS, get_secret
 @task(name='map CUSIPs to FIGI', persist_result=False)
 def fetch_figi_codes(cusips):
     """Map CUSIPs to FIGI data."""
+    logger = get_run_logger()
     headers = {
         'Content-Type': 'application/json',
         'X-OPENFIGI-APIKEY': get_secret('openfigi-api-key'),
@@ -32,11 +33,11 @@ def fetch_figi_codes(cusips):
         )
         if response.status_code == 429:
             wait = int(response.headers.get('ratelimit-reset', 60) or 60)
-            logging.info('OpenFIGI rate limit hit; sleeping %s seconds', wait)
+            logger.info('OpenFIGI rate limit hit; sleeping %s seconds', wait)
             time.sleep(wait + 1)
             continue
         if response.status_code != 200:
-            logging.warning(
+            logger.warning(
                 'OpenFIGI request failed %s: %s',
                 response.status_code,
                 response.text,
@@ -54,5 +55,5 @@ def fetch_figi_codes(cusips):
                 'FIGI_TICKER': first.get('ticker'),
             })
         i += len(batch)
-    logging.info('OpenFIGI resolved %d of %d CUSIPs', len(results), len(cusips))
+    logger.info('OpenFIGI resolved %d of %d CUSIPs', len(results), len(cusips))
     return pd.DataFrame(results)
