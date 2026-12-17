@@ -1,8 +1,9 @@
-import os
 import logging
 import pandas as pd
 import snowflake.connector
 from prefect import task
+
+from config import get_secret
 
 
 def _sql_string(value):
@@ -36,15 +37,11 @@ snowflake_connection = None
 def get_snowflake_connection():
     global snowflake_connection
     if snowflake_connection is None:
-        required = ('SNOWFLAKE_ACCOUNT', 'SNOWFLAKE_USER', 'SNOWFLAKE_API_KEY')
-        missing = [name for name in required if not os.getenv(name)]
-        if missing:
-            raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
         snowflake_connection = snowflake.connector.connect(
-            account=os.getenv('SNOWFLAKE_ACCOUNT'),
-            user=os.getenv('SNOWFLAKE_USER'),
+            account=get_secret('snowflake-account'),
+            user=get_secret('snowflake-user'),
             authenticator='snowflake',
-            password=os.getenv('SNOWFLAKE_API_KEY'),
+            password=get_secret('snowflake-api-key'),
         )
     return snowflake_connection
 

@@ -1,12 +1,11 @@
 import logging
-import os
 import time
 
 import pandas as pd
 import requests
 from prefect import task
 
-from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS
+from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS, get_secret
 
 
 @task(name='map CUSIPs to FIGI', persist_result=False)
@@ -14,7 +13,7 @@ def fetch_figi_codes(cusips):
     """Map CUSIPs to FIGI data."""
     headers = {
         'Content-Type': 'application/json',
-        'X-OPENFIGI-APIKEY': os.getenv('OPENFIGI_API_KEY'),
+        'X-OPENFIGI-APIKEY': get_secret('openfigi-api-key'),
     }
     cusips = sorted({
         str(cusip).strip()

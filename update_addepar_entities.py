@@ -1,5 +1,4 @@
 import logging
-import os
 
 import pandas as pd
 from prefect import flow
@@ -12,6 +11,7 @@ from classification import classify_securities
 from config import (
     MISSING_CLASS_VIEW,
     MISSING_EP_ID_VIEW,
+    validate_required_secrets,
 )
 from openfigi import fetch_figi_codes
 from snowflake_helpers import fetch_ep_ids
@@ -20,12 +20,7 @@ from snowflake_helpers import fetch_ep_ids
 @flow(name='update Addepar security data')
 def main():
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s', force=True)
-    missing_api_settings = [
-        name for name in ('ADDEPAR_API_KEY', 'OPENFIGI_API_KEY')
-        if not os.getenv(name)
-    ]
-    if missing_api_settings:
-        raise RuntimeError(f"Missing required environment variables: {', '.join(missing_api_settings)}")
+    validate_required_secrets()
 
     today = pd.Timestamp.today().normalize()
     start_date, end_date = (today - pd.DateOffset(months=1)).strftime('%Y-%m-%d'), today.strftime('%Y-%m-%d')
