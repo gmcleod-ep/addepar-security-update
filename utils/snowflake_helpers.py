@@ -3,7 +3,7 @@ import snowflake.connector
 from prefect import task
 from prefect.logging import get_run_logger
 
-from config import get_secret
+from utils.config import get_secret
 
 
 def _sql_string(value):
@@ -54,8 +54,8 @@ def fetch_data_from_snowflake(query):
 
 @task(name='create security ID updates', persist_result=False)
 def fetch_ep_ids(missing):
-    from addepar import build_addepar_update
-    from config import SECURITY_ID_COLUMN
+    from utils.addepar import build_addepar_update
+    from utils.config import SECURITY_ID_COLUMN
 
     logger = get_run_logger()
     results = []

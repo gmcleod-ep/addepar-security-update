@@ -1,11 +1,10 @@
 import time
-
 import pandas as pd
 import requests
 from prefect import task
 from prefect.logging import get_run_logger
 
-from config import (
+from utils.config import (
     ADDEPAR_URL,
     JOB_POLL_SECONDS,
     JOB_TIMEOUT_SECONDS,

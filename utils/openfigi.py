@@ -5,7 +5,7 @@ import requests
 from prefect import task
 from prefect.logging import get_run_logger
 
-from config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS, get_secret
+from utils.config import OPENFIGI_URL, REQUEST_TIMEOUT_SECONDS, get_secret
 
 
 @task(name='map CUSIPs to FIGI', persist_result=False)

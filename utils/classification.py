@@ -3,9 +3,12 @@ import re
 import pandas as pd
 from prefect import task
 
-from config import MAPPING_COLUMNS, SUB_ASSET_COLUMN
-from addepar import build_addepar_update
-from snowflake_helpers import SECURITY_TO_ASSET_CLASS_QUERY, get_snowflake_connection
+from utils.config import MAPPING_COLUMNS, SUB_ASSET_COLUMN
+from utils.addepar import build_addepar_update
+from utils.snowflake_helpers import (
+    SECURITY_TO_ASSET_CLASS_QUERY,
+    get_snowflake_connection,
+)
 
 
 OPTION_NAME_RE = re.compile(
@@ -43,13 +46,14 @@ def classify_securities(unclassified_securities):
     for _, row in unclassified_securities.iterrows():
         if row['Model Type'] == 'Option':
             subasset_class = classify_option(row['Ticker Symbol'])
-            result.append(
-                build_addepar_update(
-                    row['Entity ID'],
-                    SUB_ASSET_COLUMN,
-                    subasset_class,
+            if subasset_class:
+                result.append(
+                    build_addepar_update(
+                        row['Entity ID'],
+                        SUB_ASSET_COLUMN,
+                        subasset_class,
+                    )
                 )
-            )
             continue
 
         for asset_column in MAPPING_COLUMNS:
