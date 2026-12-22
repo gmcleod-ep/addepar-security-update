@@ -1,4 +1,7 @@
+from io import BytesIO
 import time
+from urllib.parse import urljoin
+
 import pandas as pd
 import requests
 from prefect import task
@@ -29,32 +32,45 @@ def build_addepar_update(entity_id, column, subasset_class):
     }
 
 
-@task(name='fetch Addepar view', persist_result=False)
-def fetch_view_from_addepar(start_date, end_date, view_id):
-    view = requests.get(
-        f'{ADDEPAR_URL}/portfolio/views/{view_id}',
-        headers=get_addepar_headers(),
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
-    view.raise_for_status()
-    view_params = view.json()['data']['attributes']['parameters']
-    params = {
-        key: view_params[key]
-        for key in ('columns', 'groupings', 'filters')
-        if key in view_params
-    }
-    params.update(
-        portfolio_type='firm',
-        portfolio_id=[1],
-        output_type='csv',
-        start_date=start_date,
-        end_date=end_date,
-    )
+#@task(name='fetch Addepar view', persist_result=False)
+def fetch_view_from_addepar(start_date, end_date, view_id, output_type='csv'):
+    is_xlsx = output_type.lower() == 'xlsx'
+    if is_xlsx:
+        params = {
+            'view_id': str(view_id),
+            'portfolio_type': 'firm',
+            'portfolio_id': '1',
+            'output_type': output_type,
+            'start_date': start_date,
+            'end_date': end_date,
+        }
+        job_type = 'portfolio_view_results'
+    else:
+        view = requests.get(
+            f'{ADDEPAR_URL}/portfolio/views/{view_id}',
+            headers=get_addepar_headers(),
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+        view.raise_for_status()
+        view_params = view.json()['data']['attributes']['parameters']
+        params = {
+            key: view_params[key]
+            for key in ('columns', 'groupings', 'filters')
+            if key in view_params
+        }
+        params.update(
+            portfolio_type='firm',
+            portfolio_id=[1],
+            start_date=start_date,
+            end_date=end_date,
+        )
+        job_type = 'portfolio_query'
+
     body = {
         'data': {
             'type': 'jobs',
             'attributes': {
-                'job_type': 'portfolio_query',
+                'job_type': job_type,
                 'parameters': params,
             },
         }
@@ -77,31 +93,40 @@ def fetch_view_from_addepar(start_date, end_date, view_id):
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
         result.raise_for_status()
-        body = result.json()
-        attributes = body['data']['attributes']
-        if 'total' in attributes:
-            names = {
-                column['key']: column['display_name']
-                for column in body['meta']['columns']
-            }
-            rows = []
-            for child in attributes['total']['children']:
-                row = {
-                    names.get(key, key): value
-                    for key, value in child['columns'].items()
+        if not is_xlsx:
+            body = result.json()
+            attributes = body['data']['attributes']
+            if 'total' in attributes:
+                body = result.json()
+                attributes = body['data']['attributes']
+                names = {
+                    column['key']: column['display_name']
+                    for column in body['meta']['columns']
                 }
-                row['Security'] = (child.get('name') or '').strip()
-                row['Entity ID'] = child['entity_id']
-                rows.append(row)
-            return pd.DataFrame(rows)
-
-        status = str(attributes.get('status', '')).lower()
+                rows = []
+                for child in attributes['total']['children']:
+                    row = {
+                        names.get(key, key): value
+                        for key, value in child['columns'].items()
+                    }
+                    row['Security'] = (child.get('name') or '').strip()
+                    row['Entity ID'] = child['entity_id']
+                    rows.append(row)
+                return pd.DataFrame(rows)
+        try:
+            attributes = result.json()['data']['attributes']    
+            status = str(attributes.get('status', '')).lower()
+        except Exception as e:
+                if is_xlsx:
+                    return pd.read_excel(BytesIO(result.content))
         if status not in (
             'queued',
             'pending',
             'running',
             'in progress',
             'in_progress',
+            'in progress - waiting for capacity',
+            'picked up by job runner',
         ):
             raise RuntimeError(
                 f'Addepar job {job_id} for view {view_id} ended with status {status!r}'

@@ -3,7 +3,7 @@ import os
 from prefect.blocks.system import Secret
 
 OPENFIGI_URL = 'https://api.openfigi.com/v3/mapping'
-JOB_TIMEOUT_SECONDS = 60 * 5
+JOB_TIMEOUT_SECONDS = 60 * 10
 JOB_POLL_SECONDS = 5
 REQUEST_TIMEOUT_SECONDS = 30
 
@@ -12,7 +12,7 @@ ADDEPAR_BILLING_FILES = {
     'SEC': 785115,
     'APO': 785098,
     'CLI_MGR': 785094,
-    'DTPA': 911969
+    'transactions': 911969
 }
 MAPPING_COLUMNS = [
     'Cash Mapping (Platform Ops)',
@@ -26,7 +26,7 @@ SECURITY_ID_COLUMN = '_custom_ep_security_id_2691933'
 MISSING_EP_ID_VIEW = '896752'
 MISSING_CLASS_VIEW = '911856'
 
-EGNYTE_URL = 'https://elevationpoint.egnyte.com/puboauth/token'
+EGNYTE_BASE_URL = 'https://elevationpoint.egnyte.com'
 
 
 REQUIRED_SECRET_BLOCKS = (
