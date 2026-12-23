@@ -2,3 +2,4 @@ pandas
 prefect>=3.0,<4.0
 requests
 snowflake-connector-python
+openpyxl
