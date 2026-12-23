@@ -1,6 +1,7 @@
 import datetime
 import os
 
+from prefect.artifacts import create_table_artifact
 from prefect.flows import flow
 from prefect.logging import get_run_logger
 
@@ -23,8 +24,10 @@ def pull_redi_files():
     formatted_date = run_date.strftime('%Y-%m-%d')
     logger.info('Starting Redi file update for %s', formatted_date)
     file_statuses = []
+    failed_files = []
     for billing_type, view_id in ADDEPAR_BILLING_FILES.items():
         logger.info('Processing %s billing file from Addepar view %s', billing_type, view_id)
+        file_name = f'All_Clients_New_Redi_2_Billing_{billing_type}_{run_date.strftime("%m-%d-%Y")}.txt' if billing_type != 'transactions' else f'{formatted_date} transactions.txt'
         try:
             billing_data = fetch_view_from_addepar(
                 formatted_date,
@@ -32,7 +35,6 @@ def pull_redi_files():
                 view_id,
                 output_type='xlsx',
             )
-            file_name = f'All_Clients_New_Redi_2_Billing_{billing_type}_{run_date.strftime("%m-%d-%Y")}.txt' if billing_type != 'transactions' else f'{formatted_date} transactions.txt'
             archive_file_path = (
                 f'/Shared/Elevation Point Home Office/Strategic Partners/Redi 2/'
                 f'Archives-Dev/{run_date.strftime("%Y")}/'
@@ -47,16 +49,31 @@ def pull_redi_files():
             )
             write_to_egnyte(billing_data, sftp_path, file_format='txt')
             logger.info('Successfully wrote %s billing file to Egnyte', billing_type)
+            file_statuses.append({
+                'Billing type': billing_type,
+                'File': file_name,
+                'Status': 'Success',
+            })
         except Exception as e:
             logger.exception('Error occurred while processing %s: %s', billing_type, e)
-            file_statuses.append((billing_type, False))
+            file_statuses.append({
+                'Billing type': billing_type,
+                'File': file_name,
+                'Status': 'Failed',
+            })
+            failed_files.append((billing_type, False))
+    create_table_artifact(
+        key='redi-file-statuses',
+        description=f'Redi billing file statuses for {formatted_date}',
+        table=file_statuses,
+    )
     logger.info(
         'Finished Redi file update for %s; %d of %d billing files failed',
         formatted_date,
-        len(file_statuses),
+        len(failed_files),
         len(ADDEPAR_BILLING_FILES)
     )
-    return file_statuses
+    return failed_files
 
 if __name__ == '__main__':
     pull_redi_files()
