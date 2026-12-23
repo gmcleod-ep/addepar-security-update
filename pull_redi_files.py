@@ -1,12 +1,17 @@
 import datetime
 import os
+
 from prefect.flows import flow
+from prefect.logging import get_run_logger
+
 from utils.addepar import fetch_view_from_addepar
 from utils.config import ADDEPAR_BILLING_FILES
 from utils.egnyte import write_to_egnyte
 
+
 @flow(name='Pull Redi Files', description='Pulls Redi files from Addepar and writes them to Egnyte')
 def pull_redi_files():
+    logger = get_run_logger()
     run_date = datetime.datetime.strptime(os.getenv('RUN_DATE'), '%Y-%m-%d') if os.getenv('RUN_DATE') else None
     if not run_date:
         run_date = datetime.datetime.now()
@@ -14,10 +19,13 @@ def pull_redi_files():
             run_date -= datetime.timedelta(days=1)
             while run_date.weekday() >= 5:
                 run_date -= datetime.timedelta(days=1)
+
+    formatted_date = run_date.strftime('%Y-%m-%d')
+    logger.info('Starting Redi file update for %s', formatted_date)
     file_statuses = []
     for billing_type, view_id in ADDEPAR_BILLING_FILES.items():
-        formatted_date = run_date.strftime('%Y-%m-%d')
-        try: 
+        logger.info('Processing %s billing file from Addepar view %s', billing_type, view_id)
+        try:
             billing_data = fetch_view_from_addepar(
                 formatted_date,
                 formatted_date,
@@ -38,9 +46,16 @@ def pull_redi_files():
                 + file_name
             )
             write_to_egnyte(billing_data, sftp_path, file_format='txt')
+            logger.info('Successfully wrote %s billing file to Egnyte', billing_type)
         except Exception as e:
-            print(f"Error occurred while processing {billing_type}: {e}")
+            logger.exception('Error occurred while processing %s: %s', billing_type, e)
             file_statuses.append((billing_type, False))
+    logger.info(
+        'Finished Redi file update for %s; %d of %d billing files failed',
+        formatted_date,
+        len(file_statuses),
+        len(ADDEPAR_BILLING_FILES)
+    )
     return file_statuses
 
 if __name__ == '__main__':
